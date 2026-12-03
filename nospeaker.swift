@@ -3532,6 +3532,59 @@ func show(visuals: Bool) {
     signOff(seconds: Int(now() - s.started), actuations: s.actuations)
 }
 
+func playHappyBirthday(transpose: Double = 1.0) {
+    // Use transpose: 0.9439 (B major) if D6/E5 hit a glass dead spot on your MacBook
+    let score: [(melody: Double, harmony: Double?, ms: Double, gapMs: Double)] = [
+        // Phrase 1: Happy birthday to you (C -> G)
+        (784.0,  nil,   180, 40),
+        (784.0,  nil,   140, 40),
+        (880.0,  523.3, 350, 50),
+        (784.0,  523.3, 350, 50),
+        (1046.5, 659.3, 350, 50),
+        (987.8,  784.0, 650, 200),
+
+        // Phrase 2: Happy birthday to you (G -> G7 -> C)
+        (784.0,  nil,   180, 40),
+        (784.0,  nil,   140, 40),
+        (880.0,  587.3, 350, 50),
+        (784.0,  587.3, 350, 50),
+        (1174.7, 698.5, 350, 50),
+        (1046.5, 659.3, 650, 200),
+
+        // Phrase 3: Happy birthday dear [Name] (C -> F)
+        (784.0,  nil,   180, 40),
+        (784.0,  nil,   140, 40),
+        (1568.0, 1046.5, 350, 50),
+        (1318.5, 1046.5, 350, 50),
+        (1046.5, 880.0,  350, 50),
+        (987.8,  784.0,  350, 50),
+        (880.0,  698.5,  650, 200),
+
+        // Phrase 4: Happy birthday to you (F -> C -> C/G -> G7 -> C)
+        (1396.9, nil,    180, 40),
+        (1396.9, nil,    140, 40),
+        (1318.5, 1046.5, 350, 50),
+        (1046.5, 784.0,  350, 50),
+        (1174.7, 698.5,  350, 50),
+        (1046.5, 659.3,  900, 0),
+    ]
+
+    for note in score {
+        let tones: [(hz: Double, amp: Double)]
+        if let h = note.harmony {
+            tones = [
+                (hz: note.melody * transpose, amp: 0.65),
+                (hz: h * transpose,           amp: 0.35),
+            ]
+        } else {
+            tones = [(hz: note.melody * transpose, amp: 0.90)]
+        }
+
+        play(tones, ms: note.ms, level: 1.0)
+        usleep(UInt32((note.ms + note.gapMs) * 1000))
+    }
+}
+
 func signOff(seconds: Int, actuations: Int) {
     // The sign-off: the logo stays in their terminal as a souvenir, with what to run next.
     // Plain bold and dim only, so it reads in any terminal theme.
@@ -3591,6 +3644,8 @@ let wantsSweep = flag("--sweep")
 preferExternal = flag("--external")
 if let unknown = args.first(where: { $0.hasPrefix("-") }) { usageError("\"\(unknown)\" isn't an option.") }
 
+let wantsHappyBDay = flag("--birthday")
+
 signal(SIGINT) { _ in requestEnd() }
 signal(SIGTERM) { _ in stopRequested = true }
 atexit { restoreTerminal() }
@@ -3601,7 +3656,11 @@ motorPointer = Unmanaged.passUnretained(motor! as AnyObject).toOpaque()
 if wantsSweep || !args.isEmpty {
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)
     if wantsSweep { print("sweeping 100 Hz → 4 kHz…"); sweep(seconds: 5) }
-    if !args.isEmpty {
+    if wantsHappyBDay {
+        let transpose: Double = flag("--c-major") ? 1.0 : 0.9439
+        playHappyBirthday(transpose: transpose)
+        exit(0)
+    } else if !args.isEmpty {
         let text = args.joined(separator: " ")
         let frames = render(text)
         print("trackpad: “\(text)”")
